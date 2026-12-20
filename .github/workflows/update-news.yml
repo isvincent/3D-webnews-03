@@ -15,6 +15,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "ymhs-pages-deploy"
+  cancel-in-progress: false
+
 jobs:
   update-and-deploy:
     runs-on: ubuntu-latest
@@ -36,7 +40,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/news_30days.json data/news_30days.csv
           if ! git diff --cached --quiet; then
-            git commit -m "chore(data): 自動更新楊梅高中最近 30 天最新消息"
+            git commit -m "chore(data): 自動更新楊梅高中最近 30 天最新消息 [skip ci]"
+            git pull --rebase origin main
             git push
           fi
 
