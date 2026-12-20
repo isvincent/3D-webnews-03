@@ -1,0 +1,22 @@
+{
+  "name": "ymhs-3d-campus-news",
+  "version": "1.0.0",
+  "description": "桃園市立楊梅高級中等學校 — 最近 30 天最新消息 3D 智慧校園互動導覽網站（Three.js + GSAP + Tone.js + RWD + PWA）",
+  "type": "module",
+  "scripts": {
+    "fetch-news": "node scripts/fetch_ymhs_news.mjs --days=30",
+    "fetch-news:py": "python scripts/fetch_ymhs_news.py --days 30",
+    "serve": "npx --yes serve -l 8080 ."
+  },
+  "keywords": [
+    "楊梅高中",
+    "YMHS",
+    "Three.js",
+    "Tone.js",
+    "GSAP",
+    "3D校園導覽",
+    "最新消息爬蟲",
+    "PWA"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,52 @@
+name: 每日自動更新楊梅高中最近 30 天最新消息並部署
+
+on:
+  schedule:
+    # 每日台灣時間 07:30 與 19:30 自動執行（UTC 23:30 與 11:30）
+    - cron: "30 23 * * *"
+    - cron: "30 11 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 檢出專案原始碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 3.12 環境
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 擷取楊梅高中最近 30 天最新消息
+        run: python scripts/fetch_ymhs_news.py --days 30
+
+      - name: 若最新消息有更新則自動寫回儲存庫
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/news_30days.json data/news_30days.csv
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(data): 自動更新楊梅高中最近 30 天最新消息"
+            git push
+          fi
+
+      - name: 設定 GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 打包靜態網站成品
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: 部署至 GitHub Pages
+        uses: actions/deploy-pages@v4

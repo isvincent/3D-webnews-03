@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="桃園市立楊梅高級中等學校（楊梅高中）最近 30 天最新消息 3D 智慧校園互動導覽網站。結合 Three.js、GSAP 與 Tone.js，提供六大擬真建築、可互動師生角色、動態運轉專車與多維度數據儀表板。">
+  <title>楊梅高中・最近 30 天最新消息 3D 智慧校園導覽</title>
+
+  <!-- PWA 與行動裝置主畫面圖示設定 -->
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="梅高3D消息">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- Open Graph 社群分享標籤 -->
+  <meta property="og:title" content="桃園市立楊梅高中・最近 30 天最新消息 3D 智慧校園">
+  <meta property="og:description" content="以可旋轉、可縮放的擬真 3D 梅岡校園場景，即時互動探索楊梅高中最近 30 天最新消息、榮譽榜與處室動態。">
+  <meta property="og:image" content="./icons/icon-512.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="stylesheet" href="./styles/main.css">
+
+  <!-- GSAP 運鏡動畫與 Tone.js 程式化合成音效 -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/tone@14.7.77/build/Tone.js" defer></script>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL 渲染舞台與空間浮動標籤層 -->
+  <div id="stage" aria-label="楊梅高中 3D 互動校園場景"></div>
+  <div id="labels" aria-hidden="true"></div>
+
+  <!-- 啟動載入畫面 -->
+  <div id="loading-screen" role="status" aria-live="polite">
+    <div class="loader-card">
+      <img class="loader-emblem" src="./icons/icon.svg" alt="楊梅高中 3D 校徽">
+      <h2 class="loader-title">楊梅高中 3D 智慧校園</h2>
+      <p id="loader-text" class="loader-sub">正在搭建梅岡校園三維幾何模型與光源…</p>
+      <div class="loader-bar"><i id="loader-bar-fill"></i></div>
+    </div>
+  </div>
+
+  <!-- 頂部智慧校園 HUD 導覽控制列 -->
+  <header class="hud-topbar">
+    <div class="brand-group">
+      <img class="brand-logo" src="./icons/icon.svg" alt="梅高圖示">
+      <div class="brand-titles">
+        <h1>桃園市立楊梅高中・3D 最新消息導覽</h1>
+        <div class="brand-meta">
+          <span><i class="live-dot"></i> <span id="meta-date-range">最近 30 天最新消息</span></span>
+          <span>｜</span>
+          <span>🕒 <strong id="hud-clock">--:--:--</strong></span>
+          <span>｜</span>
+          <a href="https://www.ymhs.tyc.edu.tw/home" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;text-decoration:none;">官網首頁 ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="lighting-switch" role="group" aria-label="校園時段光影切換">
+        <button type="button" class="light-opt" data-light="morning" title="梅岡晨曦">🌅 晨曦</button>
+        <button type="button" class="light-opt is-active" data-light="day" title="晴朗白晝">☀️ 晴晝</button>
+        <button type="button" class="light-opt" data-light="sunset" title="黃金夕照">🌇 夕照</button>
+        <button type="button" class="light-opt" data-light="night" title="璀璨星夜">🌙 星夜</button>
+      </div>
+
+      <button type="button" id="btn-panorama" class="hud-btn is-primary" title="鏡頭平滑飛回全校全景視角">
+        🌏 回到全景
+      </button>
+      <button type="button" id="btn-auto-tour" class="hud-btn" title="自動巡禮六大校園館舍與最新消息">
+        🎬 自動導覽
+      </button>
+      <button type="button" id="btn-audio" class="hud-btn" title="開啟或關閉 Tone.js 校園鐘聲與環境音訊">
+        🔇 音效：關
+      </button>
+      <button type="button" id="btn-toggle-ui" class="hud-btn hide-tablet" title="隱藏或展開左右儀表板，享受純淨 3D 畫面">
+        🖼️ 純淨視角
+      </button>
+      <button type="button" id="btn-pwa-install" class="hud-btn" style="display:none;border-color:#34d399;color:#6ee7b7;">
+        📲 安裝應用程式
+      </button>
+    </div>
+  </header>
+
+  <!-- 左側：最近 30 天最新消息智慧檢索面板 -->
+  <aside id="panel-left" class="side-panel panel-left" aria-label="最近 30 天最新消息列表">
+    <div class="panel-header">
+      <h2 class="panel-title">📰 最近 30 天最新消息</h2>
+      <div class="panel-actions-inline">
+        <button type="button" id="btn-news-tour" class="mini-btn" title="逐則飛行播報最新消息">▶️ 逐則播報</button>
+        <button type="button" id="btn-live-sync" class="mini-btn" title="即時連線向楊梅高中官網同步最新 30 天資料">🔄 同步官網</button>
+        <button type="button" id="btn-export-json" class="mini-btn" title="下載最近 30 天最新消息 JSON">📥 匯出</button>
+      </div>
+    </div>
+
+    <!-- 核心 KPI 四格指標 -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span id="kpi-total" class="kpi-val">0</span>
+        <span class="kpi-lbl">30天總則數</span>
+      </div>
+      <div class="kpi-card">
+        <span id="kpi-pinned" class="kpi-val">0</span>
+        <span class="kpi-lbl">置頂重要</span>
+      </div>
+      <div class="kpi-card">
+        <span id="kpi-clicks" class="kpi-val">0</span>
+        <span class="kpi-lbl">累積點閱</span>
+      </div>
+      <div class="kpi-card">
+        <span id="kpi-units" class="kpi-val">0</span>
+        <span class="kpi-lbl">發佈單位</span>
+      </div>
+    </div>
+
+    <!-- 六大 3D 建築館舍快速導覽篩選 -->
+    <div id="zone-chips" class="zone-chips" role="tablist" aria-label="校園六大館舍篩選"></div>
+
+    <!-- 關鍵字與處室篩選列 -->
+    <div class="filter-bar">
+      <input
+        id="search-input"
+        class="search-input"
+        type="search"
+        placeholder="搜尋關鍵字（如：期末考、選修、專車、營隊）…"
+        aria-label="搜尋最新消息關鍵字"
+      >
+      <select id="sort-select" class="filter-select" style="width:auto;" aria-label="排序方式">
+        <option value="date">最新發佈</option>
+        <option value="pinned">置頂優先</option>
+        <option value="clicks">點閱最高</option>
+      </select>
+    </div>
+
+    <div class="filter-row-sub">
+      <select id="filter-category" class="filter-select" aria-label="篩選公告類別">
+        <option value="all">全部類別</option>
+      </select>
+      <select id="filter-unit" class="filter-select" aria-label="篩選發佈處室">
+        <option value="all">全部發佈單位</option>
+      </select>
+    </div>
+
+    <div style="padding:0 14px 6px;display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;">
+      <span id="filtered-count">顯示 0 則</span>
+      <span>點擊卡片自動飛往對應 3D 建築</span>
+    </div>
+
+    <div id="news-list" class="news-list"></div>
+  </aside>
+
+  <!-- 右側：多維度校園監測儀表板（2D 動態雷達、30 天趨勢圖表、師生人物與設施操控） -->
+  <aside id="panel-right" class="side-panel panel-right" aria-label="校園多維度監測儀表板">
+    <div class="panel-header">
+      <h2 class="panel-title">🎛️ 校園智慧儀表板</h2>
+      <span style="font-size:11px;color:#34d399;font-weight:700;">● 3D 引擎即時運轉</span>
+    </div>
+
+    <div class="right-tabs" role="tablist">
+      <button type="button" class="rtab-btn is-active" data-rtab="radar">🧭 方位雷達</button>
+      <button type="button" class="rtab-btn" data-rtab="stats">📊 統計圖表</button>
+      <button type="button" class="rtab-btn" data-rtab="npc">🧑‍🏫 人物設施</button>
+    </div>
+
+    <div class="right-body">
+      <!-- 分頁 1：2D 校園即時動態雷達與遙測數據 -->
+      <div class="rtab-pane is-active" data-rpane="radar">
+        <div class="dash-widget">
+          <h3 class="widget-title">
+            <span>📡 校園即時方位雷達（點擊瞬移）</span>
+            <span style="font-size:10.5px;color:#94a3b8;">高獅路 5 號</span>
+          </h3>
+          <canvas id="radar-canvas" width="320" height="240"></canvas>
+          <div class="radar-legend">
+            <span>⬜ 鏡頭視角</span>
+            <span style="color:#fbbf24;">▬ 學生專車</span>
+            <span style="color:#34d399;">● 空拍無人機</span>
+            <span style="color:#f472b6;">● 田徑跑者</span>
+          </div>
+        </div>
+
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>⚡ WebGL 即時遙測顯示器</span></h3>
+          <div class="telemetry-grid">
+            <div class="tele-box">
+              <span id="tele-fps" class="tele-num">60 FPS</span>
+              <span class="tele-lbl">渲染幀率</span>
+            </div>
+            <div class="tele-box">
+              <span id="tele-tris" class="tele-num">--k</span>
+              <span class="tele-lbl">幾何三角面</span>
+            </div>
+            <div class="tele-box">
+              <span id="tele-alt" class="tele-num">52m</span>
+              <span class="tele-lbl">鏡頭高度</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>🕹️ 操作指南（桌面與手機）</span></h3>
+          <div style="font-size:11.8px;line-height:1.65;color:#cbd5e1;">
+            • <strong>桌面滑鼠</strong>：左鍵拖曳旋轉、滾輪縮放、右鍵平移。<br>
+            • <strong>手機觸控</strong>：單指拖曳旋轉、雙指捏合縮放與平移。<br>
+            • <strong>場景互動</strong>：可點擊任一棟 3D 建築、人物、廣場巨型 LED 電視牆或圖書鐘樓！
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 2：最近 30 天發佈趨勢圖與熱門排行 -->
+      <div class="rtab-pane" data-rpane="stats">
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>📈 最近 30 天每日發佈熱度趨勢</span></h3>
+          <canvas id="daily-chart-canvas" width="320" height="115"></canvas>
+        </div>
+
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>🏢 前八大活躍發佈處室統計</span></h3>
+          <div id="unit-bars" class="unit-bars"></div>
+        </div>
+
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>🔥 近 30 天熱門點閱排行 Top 5</span></h3>
+          <div id="hot-news-list" class="npc-list"></div>
+        </div>
+      </div>
+
+      <!-- 分頁 3：可互動師生角色與運轉設施控制台 -->
+      <div class="rtab-pane" data-rpane="npc">
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>⚙️ 校園動態設施互動控制台</span></h3>
+          <div class="rig-controls">
+            <button type="button" id="btn-ring-bell" class="hud-btn">🔔 敲響圖書校鐘</button>
+            <button type="button" id="btn-summon-bus" class="hud-btn">🚌 召喚專車進站</button>
+          </div>
+          <div class="speed-row">
+            <span>設施運轉速率</span>
+            <input id="sim-speed-slider" type="range" min="0" max="2.5" step="0.1" value="1.0" aria-label="設施運轉速率">
+            <strong id="sim-speed-val" style="color:#38bdf8;width:34px;text-align:right;">1.0x</strong>
+          </div>
+        </div>
+
+        <div class="dash-widget">
+          <h3 class="widget-title"><span>🧑‍🏫 校園師生角色互動（點擊對話）</span></h3>
+          <div id="npc-list" class="npc-list"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 底部自動導覽播報吧台 -->
+  <section id="tour-dock" class="tour-dock" aria-live="polite">
+    <div class="tour-top">
+      <span id="tour-tag" class="tour-tag">🎬 自動導覽進行中</span>
+      <button type="button" id="tour-detail-btn" class="mini-btn">查看詳情</button>
+    </div>
+    <h3 id="tour-title" class="tour-title">載入導覽站點中…</h3>
+    <p id="tour-desc" class="tour-desc"></p>
+    <div class="tour-progress"><i id="tour-progress-fill"></i></div>
+    <div class="tour-controls">
+      <div style="display:flex;gap:6px;">
+        <button type="button" id="tour-prev-btn" class="mini-btn">⏮️ 上一站</button>
+        <button type="button" id="tour-pause-btn" class="mini-btn">⏸️ 暫停</button>
+        <button type="button" id="tour-next-btn" class="mini-btn">下一站 ⏭️</button>
+      </div>
+      <button type="button" id="tour-stop-btn" class="mini-btn" style="border-color:#fb7185;color:#fda4af;">✕ 結束導覽</button>
+    </div>
+  </section>
+
+  <!-- 3D 師生角色互動對話氣泡卡 -->
+  <section id="npc-dialog" class="npc-dialog" role="dialog" aria-label="校園人物互動對話">
+    <div class="npcd-head">
+      <div>
+        <div id="npcd-speaker" class="npcd-speaker">🧑‍🏫 師生代表</div>
+        <div id="npcd-role" class="npcd-role"></div>
+      </div>
+      <button type="button" id="npcd-close-btn" class="close-btn" aria-label="關閉對話">✕</button>
+    </div>
+    <p id="npcd-text" class="npcd-text"></p>
+    <div id="npcd-news" class="npcd-news"></div>
+    <div style="display:flex;justify-content:flex-end;">
+      <button type="button" id="npcd-action-btn" class="hud-btn is-primary">查看本館公告</button>
+    </div>
+  </section>
+
+  <!-- 單篇最新消息完整摘要與附件閱讀彈窗 -->
+  <div id="news-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="detail-modal">
+      <div class="modal-head">
+        <div>
+          <div id="modal-badges" class="nc-badges"></div>
+          <h3 id="modal-title">公告標題</h3>
+          <div id="modal-meta" style="margin-top:6px;font-size:11.5px;color:#94a3b8;"></div>
+        </div>
+        <button type="button" id="modal-close-btn" class="close-btn" aria-label="關閉視窗">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-summary"></div>
+        <div id="modal-attachments-wrap" class="attach-box" style="display:none;">
+          <h4>📎 隨文附件下載</h4>
+          <div id="modal-attachments" class="attach-links"></div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="modal-fly-btn" class="hud-btn">🏛️ 在 3D 場景定位此處室</button>
+        <a id="modal-origin-link" class="hud-btn is-primary" href="https://www.ymhs.tyc.edu.tw/home" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+          🔗 開啟楊梅高中原始公告 ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 行動裝置與平板底部 RWD 導覽列 -->
+  <nav class="mobile-dock" aria-label="行動版功能切換">
+    <button type="button" class="mdock-btn is-active" data-mdock="scene">
+      <span>🌏</span><span>3D 校園</span>
+    </button>
+    <button type="button" class="mdock-btn" data-mdock="news">
+      <span>📰</span><span>30天消息</span>
+    </button>
+    <button type="button" class="mdock-btn" data-mdock="radar">
+      <span>🧭</span><span>雷達圖表</span>
+    </button>
+    <button type="button" class="mdock-btn" data-mdock="npc">
+      <span>🧑‍🏫</span><span>人物設施</span>
+    </button>
+  </nav>
+
+  <!-- 頂部浮動狀態吐司提示 -->
+  <div id="toast-msg" class="toast-msg" role="status" aria-live="polite"></div>
+
+  <noscript>本網站需要啟用 JavaScript 與 WebGL 以呈現桃園市立楊梅高中 3D 校園場景與最近 30 天最新消息。</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
